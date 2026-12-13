@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -30,11 +31,12 @@ public class WalkListen implements Listener {
     @EventHandler
     public void onPlayerWalk(PlayerMoveEvent e){
         // Check if game has started
-        if (plugin.gamestarted){
+        if (plugin.gamestarted && e.getTo() != null){
             Player p = e.getPlayer();
-            Location block = p.getWorld().getBlockAt(p.getLocation()).getLocation();
-            // Check if stored location is different from current
-            if (plugin.newloc.get(p.getUniqueId()).getX() != block.getX() || plugin.newloc.get(p.getUniqueId()).getY() != block.getY() || plugin.newloc.get(p.getUniqueId()).getZ() != block.getZ()){
+            Location block = e.getTo().getBlock().getLocation();
+            Location lastLoc = plugin.newloc.get(p.getUniqueId());
+            // Only trigger when horizontal block coordinates (X or Z) change, so jumping/falling doesn't double-count
+            if (lastLoc == null || lastLoc.getBlockX() != block.getBlockX() || lastLoc.getBlockZ() != block.getBlockZ()){
                 // Inventory enchant system
                 ItemStack[] inventory = p.getInventory().getContents();
                 List<Integer> slotswithitems = getSlotsWithItems(p.getInventory());
@@ -43,6 +45,8 @@ public class WalkListen implements Listener {
                 if (listsize > 0){
                     int randomslot = rand.nextInt(listsize);
                     enchantInventory(inventory, plugin.getConfig().getBoolean("enchantfullinventory"), p, block, slotswithitems, randomslot);
+                } else {
+                    plugin.newloc.put(p.getUniqueId(), block);
                 }
             }
         }
@@ -56,105 +60,71 @@ public class WalkListen implements Listener {
         }
         return itemslots;
     }
+    private Enchantment getRandomEnchantment() {
+        List<Enchantment> enchantments = Registry.ENCHANTMENT.stream().toList();
+        return enchantments.get((int) (Math.random() * enchantments.size()));
+    }
+
     public void enchantInventory(ItemStack[] inventory, Boolean configoption, Player p, Location block, List<Integer> slotswithitems, Integer randomslot){
+        plugin.newloc.put(p.getUniqueId(), block);
         addOneToCounter(p, plugin);
         if (configoption){
-            for (int i=0;i<40;i++){
-                if (inventory[i] != null){
-                    ItemStack item = inventory[i];
-                    ItemMeta meta = item.getItemMeta();
-                    Enchantment randEnchant = Enchantment.values()[(int) (Math.random()*Enchantment.values().length)];
-                    boolean nosilktouch = plugin.getConfig().getBoolean("nosilktouch");
-                    if (randEnchant.equals(Enchantment.SILK_TOUCH)){
-                        if (nosilktouch){
-                            randEnchant = Enchantment.CHANNELING;
-                        }
-                    }
-                    Map<Enchantment, Integer> enchants = meta.getEnchants();
-                    // Check if Enchantment already applied
-                    if (enchants.containsKey(randEnchant)){
-                        // Increases level if true
-                        int enchvalue = enchants.get(randEnchant) + 1;
-                        if (plugin.getConfig().get("enchantlimit").equals(true)){
-                            meta.addEnchant(randEnchant, enchvalue, false);
-                        }
-                        else if (plugin.getConfig().get("enchantlimit").equals(false)){
-                            try {
-                                if (enchvalue >= ((int) plugin.getConfig().get("maxenchant"))){
-                                    enchvalue = ((int) plugin.getConfig().get("maxenchant"));
-                                }
-
-                            }
-                            catch (NullPointerException ex){
-                                ex.printStackTrace();
-                            }
-                            meta.addEnchant(randEnchant, enchvalue, true);
-                        }
-                    }
-                    else {
-                        // Adds new Enchant if false
-                        int enchvalue = 1;
-                        Enchantment secondtry = Enchantment.values()[(int) (Math.random()*Enchantment.values().length)];
-                        if (secondtry.equals(Enchantment.SILK_TOUCH)){
-                            if (nosilktouch){
-                                secondtry = Enchantment.CHANNELING;
-                            }
-                        }
-                        meta.addEnchant(secondtry, enchvalue, false);
-                    }
-                    // Set Enchants
-                    item.setItemMeta(meta);
-                    // Store Position
-                    plugin.newloc.put(p.getUniqueId(), block);
+            for (ItemStack item : inventory){
+                if (item != null){
+                    enchantItem(item);
                 }
             }
         }
         else {
             ItemStack item = inventory[slotswithitems.get(randomslot)];
-            ItemMeta meta = item.getItemMeta();
-            Enchantment randEnchant = Enchantment.values()[(int) (Math.random()*Enchantment.values().length)];
-            boolean nosilktouch = plugin.getConfig().getBoolean("nosilktouch");
-            if (randEnchant.equals(Enchantment.SILK_TOUCH)){
-                if (nosilktouch){
-                    randEnchant = Enchantment.CHANNELING;
-                }
-            }
-            Map<Enchantment, Integer> enchants = meta.getEnchants();
-            // Check if Enchantment already applied
-            if (enchants.containsKey(randEnchant)){
-                // Increases level if true
-                int enchvalue = enchants.get(randEnchant) + 1;
-                if (plugin.getConfig().get("enchantlimit").equals(true)){
-                    meta.addEnchant(randEnchant, enchvalue, false);
-                }
-                else if (plugin.getConfig().get("enchantlimit").equals(false)){
-                    try {
-                        if (enchvalue >= ((int) plugin.getConfig().get("maxenchant"))){
-                            enchvalue = ((int) plugin.getConfig().get("maxenchant"));
-                        }
-
-                    }
-                    catch (NullPointerException ex){
-                        ex.printStackTrace();
-                    }
-                    meta.addEnchant(randEnchant, enchvalue, true);
-                }
-            }
-            else {
-                // Adds new Enchant if false
-                int enchvalue = 1;
-                Enchantment secondtry = Enchantment.values()[(int) (Math.random()*Enchantment.values().length)];
-                if (secondtry.equals(Enchantment.SILK_TOUCH)){
-                    if (nosilktouch){
-                        secondtry = Enchantment.CHANNELING;
-                    }
-                }
-                meta.addEnchant(secondtry, enchvalue, false);
-            }
-            item.setItemMeta(meta);
-            // Store Position
-            plugin.newloc.put(p.getUniqueId(), block);
+            enchantItem(item);
         }
+    }
+
+    private void enchantItem(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return;
+        }
+        boolean nosilktouch = plugin.getConfig().getBoolean("nosilktouch");
+        boolean allowCurses = plugin.getConfig().getBoolean("curses", true);
+        Enchantment randEnchant = pickEnchantment(nosilktouch, allowCurses);
+        Map<Enchantment, Integer> enchants = meta.getEnchants();
+
+        Enchantment target = enchants.containsKey(randEnchant) ? randEnchant : pickEnchantment(nosilktouch, allowCurses);
+        boolean limitEnchants = plugin.getConfig().getBoolean("enchantlimit", true);
+        if (enchants.containsKey(target)) {
+            int enchvalue = computeNextLevel(enchants.get(target));
+            meta.addEnchant(target, enchvalue, !limitEnchants);
+        } else {
+            meta.addEnchant(target, 1, !limitEnchants);
+        }
+        item.setItemMeta(meta);
+    }
+
+    private Enchantment pickEnchantment(boolean nosilktouch, boolean allowCurses) {
+        Enchantment ench;
+        int attempts = 0;
+        do {
+            ench = getRandomEnchantment();
+            attempts++;
+        } while (attempts < 50 && ((nosilktouch && ench.equals(Enchantment.SILK_TOUCH)) || (!allowCurses && isCurse(ench))));
+        return ench;
+    }
+
+    private boolean isCurse(Enchantment ench) {
+        return ench.equals(Enchantment.BINDING_CURSE) || ench.equals(Enchantment.VANISHING_CURSE);
+    }
+
+    private int computeNextLevel(int currentLevel) {
+        int next = currentLevel + 1;
+        if (!plugin.getConfig().getBoolean("enchantlimit", true)) {
+            int max = plugin.getConfig().getInt("maxenchant", 255);
+            if (next > max) {
+                next = max;
+            }
+        }
+        return next;
     }
     public static void addOneToCounter(Player p, EnchantmentWalk plugin){
         int numofench = plugin.numofench.get(p.getUniqueId()) + 1;

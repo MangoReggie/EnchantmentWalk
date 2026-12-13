@@ -1,8 +1,8 @@
 name: EnchantmentWalk
 version: ${project.version}
 main: me.swipez.enchantmentwalk.EnchantmentWalk
-api-version: 1.16
-authors: [ notnotnotswipez ]
+api-version: 1.21
+authors: [ notnotnotswipez, MangoReggie ]
 commands:
   enchantchallenge:
     usage: /enchantchallenge <start/stop>

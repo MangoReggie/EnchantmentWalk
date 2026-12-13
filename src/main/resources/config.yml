@@ -3,6 +3,8 @@
 # enchantlimit limits enchantments to their vanilla values
 # maxenchant is useless if enchantlimit is set to true
 enchantfullinventory: true
-enchantlimit: true
-maxenchant: 12
-nosilktouch: false
+enchantlimit: false
+maxenchant: 255
+nosilktouch: true
+# curses allows Curse of Binding and Curse of Vanishing to be applied
+curses: true
